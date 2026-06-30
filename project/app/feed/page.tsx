@@ -1,40 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import Sidebar from "../src/components/Sidebar";
+import { getCurrentUserId } from "@/lib/getCurrentUserId";
+import { useRealtimeSubscription } from "@/lib/hooks/useRealtimeSubscription";
+import PageLayout from "../src/components/PageLayout";
+import Card from "../src/components/Card";
 import { Send } from "lucide-react";
 
 export default function FeedPage() {
 
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<Record<string, unknown>[]>([]);
   const [content, setContent] = useState("");
 
-  useEffect(() => {
-    fetchPosts();
+  const handleRealtimePayload = useCallback(
+    (payload: { new: Record<string, unknown> }) => {
+      setPosts((prev) => [payload.new, ...prev]);
+    },
+    []
+  );
 
-    // REALTIME POSTS
-    const channel = supabase
-      .channel("posts-feed")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "posts",
-        },
-        (payload) => {
-          setPosts((prev) => [payload.new, ...prev]);
-        }
-      )
-      .subscribe();
+  useRealtimeSubscription({
+    channelName: "posts-feed",
+    table: "posts",
+    onPayload: handleRealtimePayload,
+  });
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  // LOAD POSTS
   async function fetchPosts() {
     const { data } = await supabase
       .from("posts")
@@ -46,90 +37,78 @@ export default function FeedPage() {
     }
   }
 
-  // CREATE POST
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
   async function createPost() {
 
     if (!content.trim()) return;
 
-    const { data: userData } = await supabase.auth.getUser();
+    const userId = await getCurrentUserId();
 
     await supabase.from("posts").insert({
       content,
       business_name: "BizLink Business",
-      user_id: userData?.user?.id,
+      user_id: userId,
     });
 
     setContent("");
   }
 
   return (
-    <main className="flex min-h-screen bg-black text-white">
+    <PageLayout contentClassName="mx-auto w-full max-w-3xl p-6">
 
-      {/* Sidebar */}
-      <Sidebar />
+      {/* CREATE POST */}
+      <Card className="mb-8">
+        <h2 className="mb-4 text-2xl font-bold text-yellow-500">
+          Create Business Post
+        </h2>
 
-      {/* FEED */}
-      <div className="mx-auto w-full max-w-3xl p-6">
+        <textarea
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder="Share business updates..."
+          className="min-h-[120px] w-full rounded-2xl bg-black p-4 outline-none"
+        />
 
-        {/* CREATE POST */}
-        <div className="mb-8 rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6">
+        <button
+          onClick={createPost}
+          className="mt-4 flex items-center gap-2 rounded-2xl bg-yellow-500 px-6 py-3 text-black transition hover:scale-105"
+        >
+          <Send size={18} />
+          Post
+        </button>
+      </Card>
 
-          <h2 className="mb-4 text-2xl font-bold text-yellow-500">
-            Create Business Post
-          </h2>
+      {/* POSTS */}
+      <div className="space-y-6">
 
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Share business updates..."
-            className="min-h-[120px] w-full rounded-2xl bg-black p-4 outline-none"
-          />
+        {posts.map((post) => (
 
-          <button
-            onClick={createPost}
-            className="mt-4 flex items-center gap-2 rounded-2xl bg-yellow-500 px-6 py-3 text-black transition hover:scale-105"
-          >
-            <Send size={18} />
-            Post
-          </button>
+          <Card key={post.id}>
+            <div className="mb-4 flex items-center justify-between">
 
-        </div>
+              <div>
+                <h3 className="font-bold text-yellow-500">
+                  {post.business_name}
+                </h3>
 
-        {/* POSTS */}
-        <div className="space-y-6">
-
-          {posts.map((post) => (
-
-            <div
-              key={post.id}
-              className="rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6"
-            >
-
-              <div className="mb-4 flex items-center justify-between">
-
-                <div>
-                  <h3 className="font-bold text-yellow-500">
-                    {post.business_name}
-                  </h3>
-
-                  <p className="text-sm text-gray-500">
-                    Business Account
-                  </p>
-                </div>
-
+                <p className="text-sm text-gray-500">
+                  Business Account
+                </p>
               </div>
-
-              <p className="text-lg leading-relaxed">
-                {post.content}
-              </p>
 
             </div>
 
-          ))}
+            <p className="text-lg leading-relaxed">
+              {post.content}
+            </p>
+          </Card>
 
-        </div>
+        ))}
 
       </div>
-    </main>
+    </PageLayout>
   );
 }
