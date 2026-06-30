@@ -2,19 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import MemoryField from "../src/components/MemoryField";
+
+const MEMORY_KEYS = ["greeting", "pricing", "delivery", "support", "jobs"] as const;
+
+type MemoryKey = (typeof MEMORY_KEYS)[number];
+
+const FIELD_CONFIG: Record<MemoryKey, { label: string; buttonLabel: string }> = {
+  greeting: { label: "Greeting Message", buttonLabel: "Save Greeting" },
+  pricing: { label: "Pricing Info", buttonLabel: "Save Pricing" },
+  delivery: { label: "Delivery Info", buttonLabel: "Save Delivery" },
+  support: { label: "Support Info", buttonLabel: "Save Support" },
+  jobs: { label: "Jobs Info", buttonLabel: "Save Jobs" },
+};
 
 export default function AIDashboard() {
 
-  const [greeting, setGreeting] = useState("");
-  const [pricing, setPricing] = useState("");
-  const [delivery, setDelivery] = useState("");
-  const [support, setSupport] = useState("");
-  const [jobs, setJobs] = useState("");
-
-  // LOAD MEMORY
-  useEffect(() => {
-    loadMemory();
-  }, []);
+  const [fields, setFields] = useState<Record<MemoryKey, string>>({
+    greeting: "",
+    pricing: "",
+    delivery: "",
+    support: "",
+    jobs: "",
+  });
 
   async function loadMemory() {
     const { data } = await supabase
@@ -22,17 +32,22 @@ export default function AIDashboard() {
       .select("*");
 
     if (data) {
+      const updates: Partial<Record<MemoryKey, string>> = {};
+
       data.forEach((item) => {
-        if (item.key === "greeting") setGreeting(item.value);
-        if (item.key === "pricing") setPricing(item.value);
-        if (item.key === "delivery") setDelivery(item.value);
-        if (item.key === "support") setSupport(item.value);
-        if (item.key === "jobs") setJobs(item.value);
+        if (MEMORY_KEYS.includes(item.key as MemoryKey)) {
+          updates[item.key as MemoryKey] = item.value;
+        }
       });
+
+      setFields((prev) => ({ ...prev, ...updates }));
     }
   }
 
-  // SAVE MEMORY
+  useEffect(() => {
+    loadMemory();
+  }, []);
+
   async function saveMemory(key: string, value: string) {
 
     const { data: existing } = await supabase
@@ -59,6 +74,10 @@ export default function AIDashboard() {
     alert(`${key} updated successfully`);
   }
 
+  function updateField(key: MemoryKey, value: string) {
+    setFields((prev) => ({ ...prev, [key]: value }));
+  }
+
   return (
     <main className="min-h-screen bg-black p-8 text-white">
 
@@ -69,97 +88,16 @@ export default function AIDashboard() {
         </h1>
 
         <div className="space-y-6">
-
-          {/* Greeting */}
-          <div className="rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6">
-            <h2 className="mb-3 text-xl font-semibold">Greeting Message</h2>
-
-            <textarea
-              value={greeting}
-              onChange={(e) => setGreeting(e.target.value)}
-              className="min-h-[100px] w-full rounded-2xl bg-black p-4 outline-none"
+          {MEMORY_KEYS.map((key) => (
+            <MemoryField
+              key={key}
+              label={FIELD_CONFIG[key].label}
+              value={fields[key]}
+              onChange={(value) => updateField(key, value)}
+              onSave={() => saveMemory(key, fields[key])}
+              buttonLabel={FIELD_CONFIG[key].buttonLabel}
             />
-
-            <button
-              onClick={() => saveMemory("greeting", greeting)}
-              className="mt-4 rounded-2xl bg-yellow-500 px-6 py-3 text-black"
-            >
-              Save Greeting
-            </button>
-          </div>
-
-          {/* Pricing */}
-          <div className="rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6">
-            <h2 className="mb-3 text-xl font-semibold">Pricing Info</h2>
-
-            <textarea
-              value={pricing}
-              onChange={(e) => setPricing(e.target.value)}
-              className="min-h-[100px] w-full rounded-2xl bg-black p-4 outline-none"
-            />
-
-            <button
-              onClick={() => saveMemory("pricing", pricing)}
-              className="mt-4 rounded-2xl bg-yellow-500 px-6 py-3 text-black"
-            >
-              Save Pricing
-            </button>
-          </div>
-
-          {/* Delivery */}
-          <div className="rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6">
-            <h2 className="mb-3 text-xl font-semibold">Delivery Info</h2>
-
-            <textarea
-              value={delivery}
-              onChange={(e) => setDelivery(e.target.value)}
-              className="min-h-[100px] w-full rounded-2xl bg-black p-4 outline-none"
-            />
-
-            <button
-              onClick={() => saveMemory("delivery", delivery)}
-              className="mt-4 rounded-2xl bg-yellow-500 px-6 py-3 text-black"
-            >
-              Save Delivery
-            </button>
-          </div>
-
-          {/* Support */}
-          <div className="rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6">
-            <h2 className="mb-3 text-xl font-semibold">Support Info</h2>
-
-            <textarea
-              value={support}
-              onChange={(e) => setSupport(e.target.value)}
-              className="min-h-[100px] w-full rounded-2xl bg-black p-4 outline-none"
-            />
-
-            <button
-              onClick={() => saveMemory("support", support)}
-              className="mt-4 rounded-2xl bg-yellow-500 px-6 py-3 text-black"
-            >
-              Save Support
-            </button>
-          </div>
-
-          {/* Jobs */}
-          <div className="rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6">
-            <h2 className="mb-3 text-xl font-semibold">Jobs Info</h2>
-
-            <textarea
-              value={jobs}
-              onChange={(e) => setJobs(e.target.value)}
-              className="min-h-[100px] w-full rounded-2xl bg-black p-4 outline-none"
-            />
-
-            <button
-              onClick={() => saveMemory("jobs", jobs)}
-              className="mt-4 rounded-2xl bg-yellow-500 px-6 py-3 text-black"
-            >
-              Save Jobs
-            </button>
-          </div>
-
+          ))}
         </div>
 
       </div>

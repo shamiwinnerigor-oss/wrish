@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
+import { getCurrentUserId } from "@/lib/getCurrentUserId";
 
 export async function getUserRole() {
 
-  const { data: userData } = await supabase.auth.getUser();
-
-  const userId = userData?.user?.id;
+  const userId = await getCurrentUserId();
 
   if (!userId) return null;
 
