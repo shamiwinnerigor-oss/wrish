@@ -9,6 +9,7 @@ export default function FeedPage() {
 
   const [posts, setPosts] = useState<any[]>([]);
   const [content, setContent] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPosts();
@@ -36,10 +37,16 @@ export default function FeedPage() {
 
   // LOAD POSTS
   async function fetchPosts() {
-    const { data } = await supabase
+    const { data, error: fetchError } = await supabase
       .from("posts")
       .select("*")
       .order("created_at", { ascending: false });
+
+    if (fetchError) {
+      console.error("Failed to load posts:", fetchError.message);
+      setError("Failed to load posts. Please refresh the page.");
+      return;
+    }
 
     if (data) {
       setPosts(data);
@@ -51,13 +58,28 @@ export default function FeedPage() {
 
     if (!content.trim()) return;
 
-    const { data: userData } = await supabase.auth.getUser();
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser();
 
-    await supabase.from("posts").insert({
-      content,
-      business_name: "BizLink Business",
-      user_id: userData?.user?.id,
-    });
+    if (userError) {
+      console.error("Failed to get user:", userError.message);
+      setError("Authentication error. Please log in again.");
+      return;
+    }
+
+    const { error: insertError } = await supabase
+      .from("posts")
+      .insert({
+        content,
+        business_name: "BizLink Business",
+        user_id: userData?.user?.id,
+      });
+
+    if (insertError) {
+      console.error("Failed to create post:", insertError.message);
+      setError("Failed to create post. Please try again.");
+      return;
+    }
 
     setContent("");
   }
@@ -72,6 +94,12 @@ export default function FeedPage() {
       <div className="mx-auto w-full max-w-3xl p-6">
 
         {/* CREATE POST */}
+        {error && (
+          <div className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-red-400">
+            {error}
+          </div>
+        )}
+
         <div className="mb-8 rounded-3xl border border-yellow-500/10 bg-zinc-950 p-6">
 
           <h2 className="mb-4 text-2xl font-bold text-yellow-500">
