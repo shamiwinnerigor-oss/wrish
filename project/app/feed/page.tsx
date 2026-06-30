@@ -1,17 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "../src/components/Sidebar";
 import { Send } from "lucide-react";
 
 export default function FeedPage() {
+  const router = useRouter();
 
   const [posts, setPosts] = useState<any[]>([]);
   const [content, setContent] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  /* ---------------- AUTH CHECK ---------------- */
+  async function checkAuth() {
+    const { data } = await supabase.auth.getSession();
+
+    if (!data.session) {
+      router.push("/login");
+      return;
+    }
+
+    setLoading(false);
+    fetchPosts();
+  }
 
   useEffect(() => {
-    fetchPosts();
+    checkAuth();
 
     // REALTIME POSTS
     const channel = supabase
@@ -48,18 +64,37 @@ export default function FeedPage() {
 
   // CREATE POST
   async function createPost() {
+    const trimmed = content.trim();
 
-    if (!content.trim()) return;
+    if (!trimmed) return;
+
+    if (trimmed.length > 2000) {
+      alert("Post content must be under 2000 characters");
+      return;
+    }
 
     const { data: userData } = await supabase.auth.getUser();
 
+    if (!userData?.user?.id) {
+      router.push("/login");
+      return;
+    }
+
     await supabase.from("posts").insert({
-      content,
+      content: trimmed,
       business_name: "BizLink Business",
-      user_id: userData?.user?.id,
+      user_id: userData.user.id,
     });
 
     setContent("");
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-black text-yellow-500">
+        Loading feed...
+      </div>
+    );
   }
 
   return (

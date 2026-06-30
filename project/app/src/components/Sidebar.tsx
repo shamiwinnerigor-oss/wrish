@@ -1,6 +1,5 @@
 "use client";
 
-import { currentUser } from "@/app/src/components/lib/user";
 import {
   Home,
   MessageCircle,

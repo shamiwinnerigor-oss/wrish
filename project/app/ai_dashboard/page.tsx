@@ -1,19 +1,35 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 export default function AIDashboard() {
+  const router = useRouter();
 
   const [greeting, setGreeting] = useState("");
   const [pricing, setPricing] = useState("");
   const [delivery, setDelivery] = useState("");
   const [support, setSupport] = useState("");
   const [jobs, setJobs] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  /* ---------------- AUTH CHECK ---------------- */
+  async function checkAuth() {
+    const { data } = await supabase.auth.getSession();
+
+    if (!data.session) {
+      router.push("/login");
+      return;
+    }
+
+    setLoading(false);
+    loadMemory();
+  }
 
   // LOAD MEMORY
   useEffect(() => {
-    loadMemory();
+    checkAuth();
   }, []);
 
   async function loadMemory() {
@@ -34,6 +50,24 @@ export default function AIDashboard() {
 
   // SAVE MEMORY
   async function saveMemory(key: string, value: string) {
+    const trimmed = value.trim();
+
+    if (!trimmed) {
+      alert("Value cannot be empty");
+      return;
+    }
+
+    if (trimmed.length > 1000) {
+      alert("Value must be under 1000 characters");
+      return;
+    }
+
+    const { data: userData } = await supabase.auth.getUser();
+
+    if (!userData?.user?.id) {
+      router.push("/login");
+      return;
+    }
 
     const { data: existing } = await supabase
       .from("business_memory")
@@ -44,19 +78,27 @@ export default function AIDashboard() {
     if (existing) {
       await supabase
         .from("business_memory")
-        .update({ value })
+        .update({ value: trimmed })
         .eq("key", key);
     } else {
       await supabase
         .from("business_memory")
         .insert({
           key,
-          value,
+          value: trimmed,
           business_id: "default-business",
         });
     }
 
     alert(`${key} updated successfully`);
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-black text-yellow-500">
+        Loading dashboard...
+      </div>
+    );
   }
 
   return (
