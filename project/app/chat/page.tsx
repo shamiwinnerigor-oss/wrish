@@ -75,12 +75,25 @@ export default function ChatPage() {
 
   /* ---------------- SEND MESSAGE ---------------- */
   async function sendMessage() {
-    if (!input.trim()) return;
+    const trimmed = input.trim();
+
+    if (!trimmed) return;
+
+    if (trimmed.length > 1000) {
+      alert("Message must be under 1000 characters");
+      return;
+    }
 
     const { data: userData } = await supabase.auth.getUser();
 
     const userId = userData?.user?.id;
-    const userMessage = input;
+
+    if (!userId) {
+      router.push("/login");
+      return;
+    }
+
+    const userMessage = trimmed;
 
     setInput("");
 
