@@ -10,6 +10,7 @@ export default function AIDashboard() {
   const [delivery, setDelivery] = useState("");
   const [support, setSupport] = useState("");
   const [jobs, setJobs] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   // LOAD MEMORY
   useEffect(() => {
@@ -17,9 +18,15 @@ export default function AIDashboard() {
   }, []);
 
   async function loadMemory() {
-    const { data } = await supabase
+    const { data, error: fetchError } = await supabase
       .from("business_memory")
       .select("*");
+
+    if (fetchError) {
+      console.error("Failed to load memory:", fetchError.message);
+      setError("Failed to load business memory. Please try again.");
+      return;
+    }
 
     if (data) {
       data.forEach((item) => {
@@ -35,25 +42,43 @@ export default function AIDashboard() {
   // SAVE MEMORY
   async function saveMemory(key: string, value: string) {
 
-    const { data: existing } = await supabase
+    const { data: existing, error: lookupError } = await supabase
       .from("business_memory")
       .select("*")
       .eq("key", key)
       .single();
 
+    if (lookupError && lookupError.code !== "PGRST116") {
+      console.error("Failed to check existing memory:", lookupError.message);
+      alert(`Failed to save ${key}: ${lookupError.message}`);
+      return;
+    }
+
     if (existing) {
-      await supabase
+      const { error: updateError } = await supabase
         .from("business_memory")
         .update({ value })
         .eq("key", key);
+
+      if (updateError) {
+        console.error("Failed to update memory:", updateError.message);
+        alert(`Failed to update ${key}: ${updateError.message}`);
+        return;
+      }
     } else {
-      await supabase
+      const { error: insertError } = await supabase
         .from("business_memory")
         .insert({
           key,
           value,
           business_id: "default-business",
         });
+
+      if (insertError) {
+        console.error("Failed to insert memory:", insertError.message);
+        alert(`Failed to save ${key}: ${insertError.message}`);
+        return;
+      }
     }
 
     alert(`${key} updated successfully`);
@@ -67,6 +92,12 @@ export default function AIDashboard() {
         <h1 className="mb-8 text-4xl font-bold text-yellow-500">
           AI Business Dashboard
         </h1>
+
+        {error && (
+          <div className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-red-400">
+            {error}
+          </div>
+        )}
 
         <div className="space-y-6">
 

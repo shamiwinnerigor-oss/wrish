@@ -13,10 +13,18 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   /* ---------------- AUTH CHECK ---------------- */
   async function checkUser() {
-    const { data } = await supabase.auth.getSession();
+    const { data, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError) {
+      console.error("Session check failed:", sessionError.message);
+      router.push("/login");
+      return;
+    }
 
     if (!data.session) {
       router.push("/login");
@@ -29,12 +37,18 @@ export default function ChatPage() {
 
   /* ---------------- LOAD OLD MESSAGES ---------------- */
   async function fetchMessages() {
-    const { data, error } = await supabase
+    const { data, error: fetchError } = await supabase
       .from("messages")
       .select("*")
       .order("created_at", { ascending: true });
 
-    if (!error && data) {
+    if (fetchError) {
+      console.error("Failed to load messages:", fetchError.message);
+      setError("Failed to load messages. Please refresh the page.");
+      return;
+    }
+
+    if (data) {
       setMessages(data);
     }
   }
@@ -77,7 +91,14 @@ export default function ChatPage() {
   async function sendMessage() {
     if (!input.trim()) return;
 
-    const { data: userData } = await supabase.auth.getUser();
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser();
+
+    if (userError) {
+      console.error("Failed to get user:", userError.message);
+      setError("Authentication error. Please log in again.");
+      return;
+    }
 
     const userId = userData?.user?.id;
     const userMessage = input;
@@ -85,21 +106,43 @@ export default function ChatPage() {
     setInput("");
 
     // save USER message
-    await supabase.from("messages").insert({
-      text: userMessage,
-      sender: "user",
-      user_id: userId,
-    });
+    const { error: insertError } = await supabase
+      .from("messages")
+      .insert({
+        text: userMessage,
+        sender: "user",
+        user_id: userId,
+      });
+
+    if (insertError) {
+      console.error("Failed to send message:", insertError.message);
+      setError("Failed to send message. Please try again.");
+      setInput(userMessage);
+      return;
+    }
 
     // AI response delay
     setTimeout(async () => {
-      const aiReply = await generateAIResponse(userMessage);
+      try {
+        const aiReply = await generateAIResponse(userMessage);
 
-      await supabase.from("messages").insert({
-        text: aiReply,
-        sender: "ai",
-        user_id: userId,
-      });
+        const { error: aiInsertError } = await supabase
+          .from("messages")
+          .insert({
+            text: aiReply,
+            sender: "ai",
+            user_id: userId,
+          });
+
+        if (aiInsertError) {
+          console.error(
+            "Failed to save AI response:",
+            aiInsertError.message
+          );
+        }
+      } catch (err) {
+        console.error("AI response generation failed:", err);
+      }
     }, 800);
   }
 
@@ -167,6 +210,13 @@ export default function ChatPage() {
             </div>
 
           </div>
+
+          {/* ERROR BANNER */}
+          {error && (
+            <div className="mx-6 mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-red-400">
+              {error}
+            </div>
+          )}
 
           {/* MESSAGES */}
           <div className="flex-1 space-y-5 overflow-y-auto p-6">
